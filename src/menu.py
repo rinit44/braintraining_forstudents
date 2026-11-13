@@ -8,6 +8,7 @@ import tkinter as tk
 import geo01
 import info02
 import info05
+import resultats
 
 # exercises array
 a_exercise=["geo01", "info02", "info05"]
@@ -24,8 +25,9 @@ def exercise(event,exer):
 
 #call display_results
 def display_result(event):
-    # TODO
+    resultats.open_results_window(window)
     print("display_result")
+
 
 
 # Main window
