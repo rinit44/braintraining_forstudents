@@ -13,7 +13,7 @@ def open_results_window(parent):
         exercises = entry_exercise.get()
         print(pseudo, exercises)
 
-# ------------------------------- toutes les frames -------------------------------
+# ------------------------------- all the frames -------------------------------
     frame_title = tk.Frame(window_results)
     frame_title.pack(side="top")
 
@@ -35,13 +35,13 @@ def open_results_window(parent):
     frame_results_total = tk.Frame(window_results)
     frame_results_total.pack(padx=20, pady=10, fill="x")
 
-# ------------------------------- titre de la fenêtre -------------------------------
+# ------------------------------- window title -------------------------------
 
 
     label_title = tk.Label(frame_title, text="TRAINING : Affichage", font=("Arial", 15))
     label_title.pack(pady=10)
 
-# ------------------------------- les entry et labels du haut -------------------------------
+# ------------------------------- the entry and label widgets at the top -------------------------------
 
     tk.Label(frame_filters, text="pseudo :",).pack(side="left", padx=40)
     entry_pseudo = tk.Entry(frame_filters)
@@ -59,16 +59,19 @@ def open_results_window(parent):
     entry_date_end = tk.Entry(frame_filters)
     entry_date_end.pack(side= "left", padx= 20)
 
-# ------------------------------- les boutons sous les entry et labels -------------------------------
+# ------------------------------- the buttons below the entries and labels -------------------------------
 
     btn_results = tk.Button(frame_btn, text="Voir résultats", command= show_results)
-    btn_results.pack(side="left", padx= 5)
+    btn_results.pack(side="left", padx= 10)
 
-# ------------------------------- le titre des totaux -------------------------------
+    btn_filter = tk.Button(frame_btn, text="Filtrer")
+    btn_filter.pack(side="left", padx= 10)
+
+# ------------------------------- the totals heading -------------------------------
     label_total_title = tk.Label(frame_title_total, text="Total")
     label_total_title.pack(pady= 10, padx=50)
 
-# ------------------------------- les labels et les valeurs total -------------------------------
+# ------------------------------- Labels and values for the total segment -------------------------------
 
     label_nbl = tk.Label(frame_results_total, text="NBLignes")
     label_nbl.grid(row=0, column=0, padx=20)
@@ -93,7 +96,7 @@ def open_results_window(parent):
     label_total = tk.Label(frame_results_total, text="% total")
     label_total.grid(row=0, column=4, padx=20)
 
-# ------------------------------- tableau des scores -------------------------------
+# ------------------------------- score table -------------------------------
 
     columns = ("pseudo", "date_hour", "duration", "exercise", "nbok", "nbtrials", "success_rate")
     results_table = ttk.Treeview(frame_results_table, columns=columns, show="headings")
