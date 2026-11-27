@@ -1,5 +1,3 @@
-import mysql.connector
-
 """
 database.py - All interactions with the Braintraining database
 Author: Rinit
@@ -54,9 +52,40 @@ def insert_result(username, exercise_code, duration_s, nb_trials, nb_ok):
         connection.close()
 
 
-def get_results(username=None, exercise_code=None):
+def delete_result(result_id):
+    """Delete a result by its id."""
+    connection = open_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("DELETE FROM results WHERE id = %s", (result_id,))
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def update_result(result_id, duration_s, nb_trials, nb_ok):
+    """Update duration, nb_trials, and nb_ok for a given result id."""
+    connection = open_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            "UPDATE results SET duration = %s, nb_trials = %s, nb_ok = %s WHERE id = %s",
+            (duration_s, nb_trials, nb_ok, result_id),
+        )
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def get_results(username=None, exercise_code=None, date_start=None, date_end=None):
     query = (
-        "SELECT u.username, e.code AS exercise, r.date_hour, r.duration, r.nb_trials, r.nb_ok "
+        "SELECT r.id, u.username, e.code AS exercise, r.date_hour, r.duration, r.nb_trials, r.nb_ok "
         "FROM results r "
         "JOIN users u ON u.id = r.user_id "
         "JOIN exercises e ON e.id = r.exercise_id "
@@ -64,11 +93,17 @@ def get_results(username=None, exercise_code=None):
     )
     params = []
     if username:
-        query += " AND u.username = %s"
-        params.append(username)
+        query += " AND u.username LIKE %s"
+        params.append(f"%{username}%")
     if exercise_code:
-        query += " AND e.code = %s"
-        params.append(exercise_code)
+        query += " AND e.code LIKE %s"
+        params.append(f"%{exercise_code}%")
+    if date_start:
+        query += " AND DATE(r.date_hour) >= %s"
+        params.append(date_start)
+    if date_end:
+        query += " AND DATE(r.date_hour) <= %s"
+        params.append(date_end)
     query += " ORDER BY r.date_hour DESC"
 
     connection = open_connection()
