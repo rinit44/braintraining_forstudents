@@ -7,6 +7,13 @@ def open_results_window(parent):
     window_results.geometry("1500x500")
     window_results.configure(bg= "#8bc9c2")
 
+
+    def show_results():
+        pseudo = entry_pseudo.get()
+        exercises = entry_exercise.get()
+        print(pseudo, exercises)
+
+# ------------------------------- toutes les frames -------------------------------
     frame_title = tk.Frame(window_results)
     frame_title.pack(side="top")
 
@@ -28,11 +35,13 @@ def open_results_window(parent):
     frame_results_total = tk.Frame(window_results)
     frame_results_total.pack(padx=20, pady=10, fill="x")
 
-
+# ------------------------------- titre de la fenêtre -------------------------------
 
 
     label_title = tk.Label(frame_title, text="TRAINING : Affichage", font=("Arial", 15))
     label_title.pack(pady=10)
+
+# ------------------------------- les entry et labels du haut -------------------------------
 
     tk.Label(frame_filters, text="pseudo :",).pack(side="left", padx=40)
     entry_pseudo = tk.Entry(frame_filters)
@@ -50,12 +59,16 @@ def open_results_window(parent):
     entry_date_end = tk.Entry(frame_filters)
     entry_date_end.pack(side= "left", padx= 20)
 
-    btn_results = tk.Button(frame_btn, text="Voir résultats")
+# ------------------------------- les boutons sous les entry et labels -------------------------------
+
+    btn_results = tk.Button(frame_btn, text="Voir résultats", command= show_results)
     btn_results.pack(side="left", padx= 5)
 
-
+# ------------------------------- le titre des totaux -------------------------------
     label_total_title = tk.Label(frame_title_total, text="Total")
     label_total_title.pack(pady= 10, padx=50)
+
+# ------------------------------- les labels et les valeurs total -------------------------------
 
     label_nbl = tk.Label(frame_results_total, text="NBLignes")
     label_nbl.grid(row=0, column=0, padx=20)
@@ -72,17 +85,15 @@ def open_results_window(parent):
     #label_time_value.configure(text="")
 
     label_nbl_ok = tk.Label(frame_results_total, text="NB ok")
-    label_nbl_ok.pack(side="left", padx=20, pady= 20)
+    label_nbl_ok.grid(row=0, column=2, padx=20)
 
     label_nbl_total = tk.Label(frame_results_total, text="NB total")
-    label_nbl_total.pack(side="left", padx=20, pady= 20)
+    label_nbl_total.grid(row=0, column=3, padx=20)
 
     label_total = tk.Label(frame_results_total, text="% total")
-    label_total.pack(side="left", padx=20, pady= 20)
+    label_total.grid(row=0, column=4, padx=20)
 
-
-
-    
+# ------------------------------- tableau des scores -------------------------------
 
     columns = ("pseudo", "date_hour", "duration", "exercise", "nbok", "nbtrials", "success_rate")
     results_table = ttk.Treeview(frame_results_table, columns=columns, show="headings")
@@ -98,4 +109,17 @@ def open_results_window(parent):
     results_table.heading("success_rate", text="% réussi")
     results_table.pack(fill="both", expand= True)
 
-    results_table.insert("", tk.END, values=("Rinit","13.11.2026 15:21:30", "0:00:30", "GEO01", 3, 4, "75%"))
+# ------------------------------- fake datas -------------------------------
+    
+    fake_data = [
+            ("Rinit","13.11.2026 15:21:30", "0:00:30", "GEO01", 3, 4, "75%"),
+            ("Adar", "27.11.2026 12:17:59", "0:00:50", "info02", 0, 3, "0%"),
+            ("Fred", "27.11.2026 14:05:12", "0:01:32", "GEO01", 2, 6, "33%"),
+            ("Rinit", "27.11.2026 15:40:03", "0:02:07", "INFO05", 4, 5, "80%"),
+        ]
+    
+    for row in fake_data:
+        results_table.insert("", tk.END, values=row)
+
+        
+    
