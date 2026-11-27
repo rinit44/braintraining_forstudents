@@ -132,6 +132,13 @@ venv.bak/
 .spyderproject
 .spyproject
 
+# draw.io and my sql workbench
+*.drawio
+*.bkp
+.$*
+*.bak
+*.mwb
+
 # Rope project settings
 .ropeproject
 
@@ -151,6 +158,9 @@ dmypy.json
 
 # Cython debug symbols
 cython_debug/
+
+# Database connexion
+db_config.py
 
 # PyCharm
 #  JetBrains specific template is maintained in a separate JetBrains.gitignore that can
