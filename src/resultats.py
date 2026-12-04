@@ -36,6 +36,11 @@ entry_new_dur = None
 entry_new_ok = None
 entry_new_trials = None
 
+#pagination
+PAGE_SIZE = 20
+current_page = 0
+label_page = None
+
 
 # ------------------------------- helpers -------------------------------
 def _parse_date_input(date_str):
@@ -80,6 +85,7 @@ def _validate_result_fields(duration_str, nb_ok_str, nb_trials_str):
 
 # ------------------------------- data loading -------------------------------
 def load_results():
+    global current_page
     for item in results_table.get_children():
         results_table.delete(item)
 
@@ -96,6 +102,9 @@ def load_results():
         messagebox.showerror("Erreur", str(err), parent=window_results)
         return
 
+    total_pages = max(1, (len(rows) + PAGE_SIZE - 1) // PAGE_SIZE)
+    current_page = min(current_page, total_pages - 1)
+
     total_duration = 0
     total_ok = 0
     total_trials = 0
@@ -105,6 +114,10 @@ def load_results():
         total_ok += row["nb_ok"]
         total_trials += row["nb_trials"]
 
+    start = current_page * PAGE_SIZE
+    end = start + PAGE_SIZE
+
+    for row in rows[start:end]:
         rate = f"{round(row['nb_ok'] / row['nb_trials'] * 100)}%" if row["nb_trials"] > 0 else "0%"
         date_str = row["date_hour"].strftime("%d.%m.%Y %H:%M:%S")
         values = (
@@ -124,6 +137,26 @@ def load_results():
     label_ok_value.configure(text=str(total_ok))
     label_trials_value.configure(text=str(total_trials))
     label_rate_value.configure(text=total_rate)
+    label_page.configure(text=f"Page {current_page + 1} / {total_pages}")
+
+
+def search():
+    global current_page
+    current_page = 0
+    load_results()
+
+
+def previous_page():
+    global current_page
+    if current_page > 0:
+        current_page -= 1
+        load_results()
+
+
+def next_page():
+    global current_page
+    current_page += 1
+    load_results()
 
 
 def reset_filters():
@@ -131,7 +164,7 @@ def reset_filters():
     entry_exercise.delete(0, tk.END)
     entry_date_start.delete(0, tk.END)
     entry_date_end.delete(0, tk.END)
-    load_results()
+    search()
 
 
 # ------------------------------- CRUD actions (Arda) -------------------------------
@@ -283,7 +316,7 @@ def open_create_window():
 def open_results_window(parent):
     global window_results, results_table
     global entry_pseudo, entry_exercise, entry_date_start, entry_date_end
-    global label_nbl_value, label_time_value, label_ok_value, label_trials_value, label_rate_value
+    global label_nbl_value, label_time_value, label_ok_value, label_trials_value, label_rate_value, label_page
 
     window_results = tk.Toplevel(parent)
     window_results.title("Résultats")
@@ -311,6 +344,9 @@ def open_results_window(parent):
 
     frame_results_total = tk.Frame(window_results)
     frame_results_total.pack(padx=20, pady=10, fill="x")
+
+    frame_pagination = tk.Frame(window_results)
+    frame_pagination.pack(pady=5)
 
     # ------------------------------- window title -------------------------------
     label_title = tk.Label(frame_title, text="TRAINING : Affichage", font=("Arial", 15))
@@ -373,11 +409,8 @@ def open_results_window(parent):
     label_rate_value.grid(row=1, column=4, padx=20)
 
     # ------------------------------- buttons -------------------------------
-    btn_results = tk.Button(frame_btn, text="Voir résultats", command=load_results)
+    btn_results = tk.Button(frame_btn, text="Voir résultats", command=search)
     btn_results.pack(side="left", padx=10)
-
-    btn_filter = tk.Button(frame_btn, text="Filtrer", command=load_results)
-    btn_filter.pack(side="left", padx=10)
 
     btn_reset = tk.Button(frame_btn, text="Réinitialiser", command=reset_filters)
     btn_reset.pack(side="left", padx=10)
@@ -390,6 +423,15 @@ def open_results_window(parent):
 
     btn_delete = tk.Button(frame_btn, text="Supprimer", command=delete_selected_result, bg="#f44336", fg="white")
     btn_delete.pack(side="right", padx=10)
+
+    btn_previous = tk.Button(frame_pagination, text="Précédent", command=previous_page)
+    btn_previous.pack(side="left", padx=10)
+
+    label_page = tk.Label(frame_pagination, text="Page 1 / 1")
+    label_page.pack(side="left", padx=10)
+
+    btn_next = tk.Button(frame_pagination, text="Suivant", command=next_page)
+    btn_next.pack(side="left", padx=10)
 
     # Load real data on open
     load_results()
