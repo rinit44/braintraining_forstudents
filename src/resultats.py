@@ -3,7 +3,41 @@ from tkinter import ttk, messagebox
 import datetime
 import database
 
+# ------------------------------- global variables -------------------------------
+# main results window
+window_results = None
+results_table = None
 
+# filter entries
+entry_pseudo = None
+entry_exercise = None
+entry_date_start = None
+entry_date_end = None
+
+# totals labels
+label_nbl_value = None
+label_time_value = None
+label_ok_value = None
+label_trials_value = None
+label_rate_value = None
+
+# edit window
+edit_win = None
+edit_result_id = None
+entry_dur = None
+entry_ok = None
+entry_trials = None
+
+# create window
+create_win = None
+entry_new_pseudo = None
+combo_exercise = None
+entry_new_dur = None
+entry_new_ok = None
+entry_new_trials = None
+
+
+# ------------------------------- helpers -------------------------------
 def _parse_date_input(date_str):
     """Parse a date string (YYYY-MM-DD or DD.MM.YYYY) into YYYY-MM-DD, or None if empty."""
     date_str = date_str.strip()
@@ -44,7 +78,213 @@ def _validate_result_fields(duration_str, nb_ok_str, nb_trials_str):
     return duration_s, nb_ok, nb_trials
 
 
+# ------------------------------- data loading -------------------------------
+def load_results():
+    for item in results_table.get_children():
+        results_table.delete(item)
+
+    try:
+        date_start = _parse_date_input(entry_date_start.get())
+        date_end = _parse_date_input(entry_date_end.get())
+        rows = database.get_results(
+            username=entry_pseudo.get().strip() or None,
+            exercise_code=entry_exercise.get().strip() or None,
+            date_start=date_start,
+            date_end=date_end,
+        )
+    except Exception as err:
+        messagebox.showerror("Erreur", str(err), parent=window_results)
+        return
+
+    total_duration = 0
+    total_ok = 0
+    total_trials = 0
+
+    for row in rows:
+        total_duration += row["duration"]
+        total_ok += row["nb_ok"]
+        total_trials += row["nb_trials"]
+
+        rate = f"{round(row['nb_ok'] / row['nb_trials'] * 100)}%" if row["nb_trials"] > 0 else "0%"
+        date_str = row["date_hour"].strftime("%d.%m.%Y %H:%M:%S")
+        values = (
+            row["username"],
+            date_str,
+            database.format_duration(row["duration"]),
+            row["exercise"],
+            row["nb_ok"],
+            row["nb_trials"],
+            rate,
+        )
+        results_table.insert("", tk.END, iid=str(row["id"]), values=values)
+
+    total_rate = f"{round(total_ok / total_trials * 100)}%" if total_trials > 0 else "0%"
+    label_nbl_value.configure(text=str(len(rows)))
+    label_time_value.configure(text=database.format_duration(total_duration))
+    label_ok_value.configure(text=str(total_ok))
+    label_trials_value.configure(text=str(total_trials))
+    label_rate_value.configure(text=total_rate)
+
+
+def reset_filters():
+    entry_pseudo.delete(0, tk.END)
+    entry_exercise.delete(0, tk.END)
+    entry_date_start.delete(0, tk.END)
+    entry_date_end.delete(0, tk.END)
+    load_results()
+
+
+# ------------------------------- CRUD actions (Arda) -------------------------------
+def get_selected_item():
+    selection = results_table.selection()
+    if not selection:
+        messagebox.showwarning("Aucune sélection", "Veuillez sélectionner une ligne dans le tableau.", parent=window_results)
+        return None, None
+    item_id = selection[0]
+    values = results_table.item(item_id, "values")
+    return int(item_id), values
+
+
+def delete_selected_result():
+    result_id, values = get_selected_item()
+    if result_id is None:
+        return
+
+    confirm = messagebox.askyesno(
+        "Confirmer la suppression",
+        f"Voulez-vous vraiment supprimer ce résultat ?\n\n"
+        f"Élève : {values[0]}\nExercice : {values[3]}\nDate : {values[1]}\nScore : {values[4]}/{values[5]}",
+        parent=window_results,
+    )
+    if not confirm:
+        return
+
+    try:
+        database.delete_result(result_id)
+        load_results()
+        messagebox.showinfo("Supprimé", "Le résultat a bien été supprimé.", parent=window_results)
+    except Exception as err:
+        messagebox.showerror("Erreur", f"Impossible de supprimer le résultat :\n{err}", parent=window_results)
+
+
+def save_changes():
+    try:
+        duration_s, nb_ok, nb_trials = _validate_result_fields(
+            entry_dur.get(), entry_ok.get(), entry_trials.get()
+        )
+        database.update_result(edit_result_id, duration_s, nb_trials, nb_ok)
+        edit_win.destroy()
+        load_results()
+        messagebox.showinfo("Modifié", "Le résultat a bien été mis à jour.", parent=window_results)
+    except Exception as err:
+        messagebox.showerror("Erreur", str(err), parent=edit_win)
+
+
+def open_edit_window():
+    global edit_win, edit_result_id, entry_dur, entry_ok, entry_trials
+
+    result_id, values = get_selected_item()
+    if result_id is None:
+        return
+    edit_result_id = result_id
+
+    edit_win = tk.Toplevel(window_results)
+    edit_win.title("Modifier un résultat")
+    edit_win.geometry("360x260")
+    edit_win.configure(bg="#8bc9c2")
+    edit_win.grab_set()
+
+    tk.Label(edit_win, text=f"Élève : {values[0]}  |  Exercice : {values[3]}", bg="#8bc9c2", font=("Arial", 10, "bold")).grid(row=0, column=0, columnspan=2, pady=12, padx=10)
+
+    tk.Label(edit_win, text="Durée (secondes) :", bg="#8bc9c2").grid(row=1, column=0, sticky="e", padx=10, pady=6)
+    entry_dur = tk.Entry(edit_win)
+    entry_dur.insert(0, str(_parse_duration_to_seconds(str(values[2]))))
+    entry_dur.grid(row=1, column=1, padx=10, pady=6)
+
+    tk.Label(edit_win, text="nb OK :", bg="#8bc9c2").grid(row=2, column=0, sticky="e", padx=10, pady=6)
+    entry_ok = tk.Entry(edit_win)
+    entry_ok.insert(0, str(values[4]))
+    entry_ok.grid(row=2, column=1, padx=10, pady=6)
+
+    tk.Label(edit_win, text="nb Total :", bg="#8bc9c2").grid(row=3, column=0, sticky="e", padx=10, pady=6)
+    entry_trials = tk.Entry(edit_win)
+    entry_trials.insert(0, str(values[5]))
+    entry_trials.grid(row=3, column=1, padx=10, pady=6)
+
+    tk.Button(edit_win, text="Enregistrer", command=save_changes).grid(row=4, column=0, columnspan=2, pady=15)
+
+
+def save_new_result():
+    pseudo = entry_new_pseudo.get().strip()
+    exercise_code = combo_exercise.get().strip()
+    if not pseudo:
+        messagebox.showwarning("Pseudo manquant", "Veuillez entrer un pseudo.", parent=create_win)
+        return
+    if not exercise_code:
+        messagebox.showwarning("Exercice manquant", "Veuillez choisir un exercice.", parent=create_win)
+        return
+
+    try:
+        duration_s, nb_ok, nb_trials = _validate_result_fields(
+            entry_new_dur.get(), entry_new_ok.get(), entry_new_trials.get()
+        )
+        database.insert_result(pseudo, exercise_code, duration_s, nb_trials, nb_ok)
+        create_win.destroy()
+        load_results()
+        messagebox.showinfo("Créé", "Le résultat a bien été ajouté.", parent=window_results)
+    except Exception as err:
+        messagebox.showerror("Erreur", str(err), parent=create_win)
+
+
+def open_create_window():
+    global create_win, entry_new_pseudo, combo_exercise, entry_new_dur, entry_new_ok, entry_new_trials
+
+    create_win = tk.Toplevel(window_results)
+    create_win.title("Créer un résultat")
+    create_win.geometry("360x300")
+    create_win.configure(bg="#8bc9c2")
+    create_win.grab_set()
+
+    try:
+        exercise_codes = database.get_exercise_codes()
+    except Exception as err:
+        messagebox.showerror("Erreur", f"Impossible de charger les exercices :\n{err}", parent=create_win)
+        create_win.destroy()
+        return
+
+    tk.Label(create_win, text="Nouveau résultat", bg="#8bc9c2", font=("Arial", 11, "bold")).grid(row=0, column=0, columnspan=2, pady=10)
+
+    tk.Label(create_win, text="Pseudo :", bg="#8bc9c2").grid(row=1, column=0, sticky="e", padx=10, pady=6)
+    entry_new_pseudo = tk.Entry(create_win)
+    entry_new_pseudo.grid(row=1, column=1, padx=10, pady=6)
+
+    tk.Label(create_win, text="Exercice :", bg="#8bc9c2").grid(row=2, column=0, sticky="e", padx=10, pady=6)
+    combo_exercise = ttk.Combobox(create_win, values=exercise_codes, state="readonly", width=17)
+    if exercise_codes:
+        combo_exercise.current(0)
+    combo_exercise.grid(row=2, column=1, padx=10, pady=6)
+
+    tk.Label(create_win, text="Durée (secondes) :", bg="#8bc9c2").grid(row=3, column=0, sticky="e", padx=10, pady=6)
+    entry_new_dur = tk.Entry(create_win)
+    entry_new_dur.grid(row=3, column=1, padx=10, pady=6)
+
+    tk.Label(create_win, text="nb OK :", bg="#8bc9c2").grid(row=4, column=0, sticky="e", padx=10, pady=6)
+    entry_new_ok = tk.Entry(create_win)
+    entry_new_ok.grid(row=4, column=1, padx=10, pady=6)
+
+    tk.Label(create_win, text="nb Total :", bg="#8bc9c2").grid(row=5, column=0, sticky="e", padx=10, pady=6)
+    entry_new_trials = tk.Entry(create_win)
+    entry_new_trials.grid(row=5, column=1, padx=10, pady=6)
+
+    tk.Button(create_win, text="Créer", command=save_new_result).grid(row=6, column=0, columnspan=2, pady=15)
+
+
+# ------------------------------- main window -------------------------------
 def open_results_window(parent):
+    global window_results, results_table
+    global entry_pseudo, entry_exercise, entry_date_start, entry_date_end
+    global label_nbl_value, label_time_value, label_ok_value, label_trials_value, label_rate_value
+
     window_results = tk.Toplevel(parent)
     window_results.title("Résultats")
     window_results.geometry("1500x550")
@@ -131,194 +371,6 @@ def open_results_window(parent):
     tk.Label(frame_results_total, text="% total").grid(row=0, column=4, padx=20)
     label_rate_value = tk.Label(frame_results_total, text="0%")
     label_rate_value.grid(row=1, column=4, padx=20)
-
-    # ------------------------------- data loading -------------------------------
-    def load_results():
-        for item in results_table.get_children():
-            results_table.delete(item)
-
-        try:
-            date_start = _parse_date_input(entry_date_start.get())
-            date_end = _parse_date_input(entry_date_end.get())
-            rows = database.get_results(
-                username=entry_pseudo.get().strip() or None,
-                exercise_code=entry_exercise.get().strip() or None,
-                date_start=date_start,
-                date_end=date_end,
-            )
-        except Exception as err:
-            messagebox.showerror("Erreur", str(err), parent=window_results)
-            return
-
-        total_duration = 0
-        total_ok = 0
-        total_trials = 0
-
-        for row in rows:
-            total_duration += row["duration"]
-            total_ok += row["nb_ok"]
-            total_trials += row["nb_trials"]
-
-            rate = f"{round(row['nb_ok'] / row['nb_trials'] * 100)}%" if row["nb_trials"] > 0 else "0%"
-            date_str = row["date_hour"].strftime("%d.%m.%Y %H:%M:%S")
-            values = (
-                row["username"],
-                date_str,
-                database.format_duration(row["duration"]),
-                row["exercise"],
-                row["nb_ok"],
-                row["nb_trials"],
-                rate,
-            )
-            results_table.insert("", tk.END, iid=str(row["id"]), values=values)
-
-        total_rate = f"{round(total_ok / total_trials * 100)}%" if total_trials > 0 else "0%"
-        label_nbl_value.configure(text=str(len(rows)))
-        label_time_value.configure(text=database.format_duration(total_duration))
-        label_ok_value.configure(text=str(total_ok))
-        label_trials_value.configure(text=str(total_trials))
-        label_rate_value.configure(text=total_rate)
-
-    def reset_filters():
-        entry_pseudo.delete(0, tk.END)
-        entry_exercise.delete(0, tk.END)
-        entry_date_start.delete(0, tk.END)
-        entry_date_end.delete(0, tk.END)
-        load_results()
-
-    # ------------------------------- CRUD actions (Arda) -------------------------------
-    def get_selected_item():
-        selection = results_table.selection()
-        if not selection:
-            messagebox.showwarning("Aucune sélection", "Veuillez sélectionner une ligne dans le tableau.", parent=window_results)
-            return None, None
-        item_id = selection[0]
-        values = results_table.item(item_id, "values")
-        return int(item_id), values
-
-    def delete_selected_result():
-        result_id, values = get_selected_item()
-        if result_id is None:
-            return
-
-        confirm = messagebox.askyesno(
-            "Confirmer la suppression",
-            f"Voulez-vous vraiment supprimer ce résultat ?\n\n"
-            f"Élève : {values[0]}\nExercice : {values[3]}\nDate : {values[1]}\nScore : {values[4]}/{values[5]}",
-            parent=window_results,
-        )
-        if not confirm:
-            return
-
-        try:
-            database.delete_result(result_id)
-            load_results()
-            messagebox.showinfo("Supprimé", "Le résultat a bien été supprimé.", parent=window_results)
-        except Exception as err:
-            messagebox.showerror("Erreur", f"Impossible de supprimer le résultat :\n{err}", parent=window_results)
-
-    def open_edit_window():
-        result_id, values = get_selected_item()
-        if result_id is None:
-            return
-
-        edit_win = tk.Toplevel(window_results)
-        edit_win.title("Modifier un résultat")
-        edit_win.geometry("360x260")
-        edit_win.configure(bg="#8bc9c2")
-        edit_win.grab_set()
-
-        tk.Label(edit_win, text=f"Élève : {values[0]}  |  Exercice : {values[3]}", bg="#8bc9c2", font=("Arial", 10, "bold")).grid(row=0, column=0, columnspan=2, pady=12, padx=10)
-
-        tk.Label(edit_win, text="Durée (secondes) :", bg="#8bc9c2").grid(row=1, column=0, sticky="e", padx=10, pady=6)
-        entry_dur = tk.Entry(edit_win)
-        entry_dur.insert(0, str(_parse_duration_to_seconds(str(values[2]))))
-        entry_dur.grid(row=1, column=1, padx=10, pady=6)
-
-        tk.Label(edit_win, text="nb OK :", bg="#8bc9c2").grid(row=2, column=0, sticky="e", padx=10, pady=6)
-        entry_ok = tk.Entry(edit_win)
-        entry_ok.insert(0, str(values[4]))
-        entry_ok.grid(row=2, column=1, padx=10, pady=6)
-
-        tk.Label(edit_win, text="nb Total :", bg="#8bc9c2").grid(row=3, column=0, sticky="e", padx=10, pady=6)
-        entry_trials = tk.Entry(edit_win)
-        entry_trials.insert(0, str(values[5]))
-        entry_trials.grid(row=3, column=1, padx=10, pady=6)
-
-        def save_changes():
-            try:
-                duration_s, nb_ok, nb_trials = _validate_result_fields(
-                    entry_dur.get(), entry_ok.get(), entry_trials.get()
-                )
-                database.update_result(result_id, duration_s, nb_trials, nb_ok)
-                edit_win.destroy()
-                load_results()
-                messagebox.showinfo("Modifié", "Le résultat a bien été mis à jour.", parent=window_results)
-            except Exception as err:
-                messagebox.showerror("Erreur", str(err), parent=edit_win)
-
-        tk.Button(edit_win, text="Enregistrer", command=save_changes).grid(row=4, column=0, columnspan=2, pady=15)
-
-    def open_create_window():
-        create_win = tk.Toplevel(window_results)
-        create_win.title("Créer un résultat")
-        create_win.geometry("360x300")
-        create_win.configure(bg="#8bc9c2")
-        create_win.grab_set()
-
-        try:
-            exercise_codes = database.get_exercise_codes()
-        except Exception as err:
-            messagebox.showerror("Erreur", f"Impossible de charger les exercices :\n{err}", parent=create_win)
-            create_win.destroy()
-            return
-
-        tk.Label(create_win, text="Nouveau résultat", bg="#8bc9c2", font=("Arial", 11, "bold")).grid(row=0, column=0, columnspan=2, pady=10)
-
-        tk.Label(create_win, text="Pseudo :", bg="#8bc9c2").grid(row=1, column=0, sticky="e", padx=10, pady=6)
-        entry_new_pseudo = tk.Entry(create_win)
-        entry_new_pseudo.grid(row=1, column=1, padx=10, pady=6)
-
-        tk.Label(create_win, text="Exercice :", bg="#8bc9c2").grid(row=2, column=0, sticky="e", padx=10, pady=6)
-        combo_exercise = ttk.Combobox(create_win, values=exercise_codes, state="readonly", width=17)
-        if exercise_codes:
-            combo_exercise.current(0)
-        combo_exercise.grid(row=2, column=1, padx=10, pady=6)
-
-        tk.Label(create_win, text="Durée (secondes) :", bg="#8bc9c2").grid(row=3, column=0, sticky="e", padx=10, pady=6)
-        entry_new_dur = tk.Entry(create_win)
-        entry_new_dur.grid(row=3, column=1, padx=10, pady=6)
-
-        tk.Label(create_win, text="nb OK :", bg="#8bc9c2").grid(row=4, column=0, sticky="e", padx=10, pady=6)
-        entry_new_ok = tk.Entry(create_win)
-        entry_new_ok.grid(row=4, column=1, padx=10, pady=6)
-
-        tk.Label(create_win, text="nb Total :", bg="#8bc9c2").grid(row=5, column=0, sticky="e", padx=10, pady=6)
-        entry_new_trials = tk.Entry(create_win)
-        entry_new_trials.grid(row=5, column=1, padx=10, pady=6)
-
-        def save_new_result():
-            pseudo = entry_new_pseudo.get().strip()
-            exercise_code = combo_exercise.get().strip()
-            if not pseudo:
-                messagebox.showwarning("Pseudo manquant", "Veuillez entrer un pseudo.", parent=create_win)
-                return
-            if not exercise_code:
-                messagebox.showwarning("Exercice manquant", "Veuillez choisir un exercice.", parent=create_win)
-                return
-
-            try:
-                duration_s, nb_ok, nb_trials = _validate_result_fields(
-                    entry_new_dur.get(), entry_new_ok.get(), entry_new_trials.get()
-                )
-                database.insert_result(pseudo, exercise_code, duration_s, nb_trials, nb_ok)
-                create_win.destroy()
-                load_results()
-                messagebox.showinfo("Créé", "Le résultat a bien été ajouté.", parent=window_results)
-            except Exception as err:
-                messagebox.showerror("Erreur", str(err), parent=create_win)
-
-        tk.Button(create_win, text="Créer", command=save_new_result).grid(row=6, column=0, columnspan=2, pady=15)
 
     # ------------------------------- buttons -------------------------------
     btn_results = tk.Button(frame_btn, text="Voir résultats", command=load_results)
