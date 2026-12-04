@@ -83,10 +83,10 @@ def update_result(result_id, duration_s, nb_trials, nb_ok):
         connection.close()
 
 
-def get_results(username=None, exercise_code=None, date_start=None, date_end=None):
+def build_filters(username=None, exercise_code=None, date_start=None, date_end=None):
+    """Return the FROM/JOIN/WHERE part and its params, shared by results and totals."""
     query = (
-        "SELECT r.id, u.username, e.code AS exercise, r.date_hour, r.duration, r.nb_trials, r.nb_ok "
-        "FROM results r "
+        " FROM results r "
         "JOIN users u ON u.id = r.user_id "
         "JOIN exercises e ON e.id = r.exercise_id "
         "WHERE 1 = 1"
@@ -104,13 +104,47 @@ def get_results(username=None, exercise_code=None, date_start=None, date_end=Non
     if date_end:
         query += " AND DATE(r.date_hour) <= %s"
         params.append(date_end)
-    query += " ORDER BY r.date_hour DESC"
+    return query, params
+
+
+def get_results(username=None, exercise_code=None, date_start=None, date_end=None, limit=None, offset=0):
+    """Return the filtered results. With limit, return only one page (LIMIT/OFFSET)."""
+    filters, params = build_filters(username, exercise_code, date_start, date_end)
+    query = (
+        "SELECT r.id, u.username, e.code AS exercise, r.date_hour, r.duration, r.nb_trials, r.nb_ok"
+        + filters
+        + " ORDER BY r.date_hour DESC"
+    )
+    if limit is not None:
+        query += " LIMIT %s OFFSET %s"
+        params += [limit, offset]
 
     connection = open_connection()
     try:
         cursor = connection.cursor(dictionary=True)
         cursor.execute(query, params)
         return cursor.fetchall()
+    finally:
+        connection.close()
+
+
+def get_totals(username=None, exercise_code=None, date_start=None, date_end=None):
+    """Return totals of the filtered results: nb_lines, duration, nb_trials, nb_ok.
+    nb_lines is also used to compute the number of pages."""
+    filters, params = build_filters(username, exercise_code, date_start, date_end)
+    query = (
+        "SELECT COUNT(*) AS nb_lines, "
+        "CAST(COALESCE(SUM(r.duration), 0) AS UNSIGNED) AS duration, "
+        "CAST(COALESCE(SUM(r.nb_trials), 0) AS UNSIGNED) AS nb_trials, "
+        "CAST(COALESCE(SUM(r.nb_ok), 0) AS UNSIGNED) AS nb_ok"
+        + filters
+    )
+
+    connection = open_connection()
+    try:
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(query, params)
+        return cursor.fetchone()
     finally:
         connection.close()
 
