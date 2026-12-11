@@ -76,7 +76,7 @@ def update_result(result_id, duration_s, nb_trials, nb_ok):
 
 
 def build_filters(username=None, exercise_code=None, date_start=None, date_end=None):
-    """Return the FROM/JOIN/WHERE part and its params, shared by results and totals."""
+    """Return the FROM/JOIN/WHERE part of the results query and its params."""
     query = (
         " FROM results r "
         "JOIN users u ON u.id = r.user_id "
