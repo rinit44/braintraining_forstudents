@@ -92,32 +92,29 @@ def load_results():
     try:
         date_start = _parse_date_input(entry_date_start.get())
         date_end = _parse_date_input(entry_date_end.get())
-        rows = database.get_results(
-            username=entry_pseudo.get().strip() or None,
-            exercise_code=entry_exercise.get().strip() or None,
-            date_start=date_start,
-            date_end=date_end,
-        )
+        filters = {
+            "username": entry_pseudo.get().strip() or None,
+            "exercise_code": entry_exercise.get().strip() or None,
+            "date_start": date_start,
+            "date_end": date_end,
+        }
+        # totals (COUNT/SUM) computed by SQL on all filtered results
+        totals = database.get_totals(**filters)
+
+        total_pages = max(1, (totals["nb_lines"] + PAGE_SIZE - 1) // PAGE_SIZE)
+        current_page = min(current_page, total_pages - 1)
+
+        # only the rows of the current page (LIMIT/OFFSET in SQL)
+        rows = database.get_results(**filters, limit=PAGE_SIZE, offset=current_page * PAGE_SIZE)
     except Exception as err:
         messagebox.showerror("Erreur", str(err), parent=window_results)
         return
 
-    total_pages = max(1, (len(rows) + PAGE_SIZE - 1) // PAGE_SIZE)
-    current_page = min(current_page, total_pages - 1)
-
-    total_duration = 0
-    total_ok = 0
-    total_trials = 0
+    total_duration = totals["duration"]
+    total_ok = totals["nb_ok"]
+    total_trials = totals["nb_trials"]
 
     for row in rows:
-        total_duration += row["duration"]
-        total_ok += row["nb_ok"]
-        total_trials += row["nb_trials"]
-
-    start = current_page * PAGE_SIZE
-    end = start + PAGE_SIZE
-
-    for row in rows[start:end]:
         rate = f"{round(row['nb_ok'] / row['nb_trials'] * 100)}%" if row["nb_trials"] > 0 else "0%"
         date_str = row["date_hour"].strftime("%d.%m.%Y %H:%M:%S")
         values = (
@@ -132,7 +129,7 @@ def load_results():
         results_table.insert("", tk.END, iid=str(row["id"]), values=values)
 
     total_rate = f"{round(total_ok / total_trials * 100)}%" if total_trials > 0 else "0%"
-    label_nbl_value.configure(text=str(len(rows)))
+    label_nbl_value.configure(text=str(totals["nb_lines"]))
     label_time_value.configure(text=database.format_duration(total_duration))
     label_ok_value.configure(text=str(total_ok))
     label_trials_value.configure(text=str(total_trials))
