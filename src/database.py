@@ -4,6 +4,7 @@ Author: Rinit
 """
 
 import mysql.connector
+from contextlib import contextmanager
 
 try:
     from db_config import DB_CONFIG  # local file, not committed (see db_config_example.py)
@@ -33,10 +34,23 @@ def get_exercise_id(cursor, exercise_code):
     return row[0]
 
 
-def insert_result(username, exercise_code, duration_s, nb_trials, nb_ok):
+@contextmanager
+def transaction(dictionary=False):
+    """Give a cursor: commit if everything went well, rollback on error, always close."""
     connection = open_connection()
     try:
-        cursor = connection.cursor()
+        cursor = connection.cursor(dictionary=dictionary)
+        yield cursor
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def insert_result(username, exercise_code, duration_s, nb_trials, nb_ok):
+    with transaction() as cursor:
         user_id = get_or_create_user(cursor, username)
         exercise_id = get_exercise_id(cursor, exercise_code)
         cursor.execute(
@@ -44,43 +58,21 @@ def insert_result(username, exercise_code, duration_s, nb_trials, nb_ok):
             "VALUES (%s, %s, %s, %s, %s)",
             (duration_s, nb_trials, nb_ok, user_id, exercise_id),
         )
-        connection.commit()
-    except Exception:
-        connection.rollback()
-        raise
-    finally:
-        connection.close()
 
 
 def delete_result(result_id):
     """Delete a result by its id."""
-    connection = open_connection()
-    try:
-        cursor = connection.cursor()
+    with transaction() as cursor:
         cursor.execute("DELETE FROM results WHERE id = %s", (result_id,))
-        connection.commit()
-    except Exception:
-        connection.rollback()
-        raise
-    finally:
-        connection.close()
 
 
 def update_result(result_id, duration_s, nb_trials, nb_ok):
     """Update duration, nb_trials, and nb_ok for a given result id."""
-    connection = open_connection()
-    try:
-        cursor = connection.cursor()
+    with transaction() as cursor:
         cursor.execute(
             "UPDATE results SET duration = %s, nb_trials = %s, nb_ok = %s WHERE id = %s",
             (duration_s, nb_trials, nb_ok, result_id),
         )
-        connection.commit()
-    except Exception:
-        connection.rollback()
-        raise
-    finally:
-        connection.close()
 
 
 def build_filters(username=None, exercise_code=None, date_start=None, date_end=None):
@@ -119,13 +111,9 @@ def get_results(username=None, exercise_code=None, date_start=None, date_end=Non
         query += " LIMIT %s OFFSET %s"
         params += [limit, offset]
 
-    connection = open_connection()
-    try:
-        cursor = connection.cursor(dictionary=True)
+    with transaction(dictionary=True) as cursor:
         cursor.execute(query, params)
         return cursor.fetchall()
-    finally:
-        connection.close()
 
 
 def get_totals(username=None, exercise_code=None, date_start=None, date_end=None):
@@ -140,35 +128,23 @@ def get_totals(username=None, exercise_code=None, date_start=None, date_end=None
         + filters
     )
 
-    connection = open_connection()
-    try:
-        cursor = connection.cursor(dictionary=True)
+    with transaction(dictionary=True) as cursor:
         cursor.execute(query, params)
         return cursor.fetchone()
-    finally:
-        connection.close()
 
 
 def get_usernames():
     """Return the list of all usernames (for the filter)."""
-    connection = open_connection()
-    try:
-        cursor = connection.cursor()
+    with transaction() as cursor:
         cursor.execute("SELECT username FROM users ORDER BY username")
         return [row[0] for row in cursor.fetchall()]
-    finally:
-        connection.close()
 
 
 def get_exercise_codes():
     """Return the list of all exercise codes (for the filter)."""
-    connection = open_connection()
-    try:
-        cursor = connection.cursor()
+    with transaction() as cursor:
         cursor.execute("SELECT code FROM exercises ORDER BY code")
         return [row[0] for row in cursor.fetchall()]
-    finally:
-        connection.close()
 
 
 def format_duration(duration_s):
