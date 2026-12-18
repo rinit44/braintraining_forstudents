@@ -24,7 +24,7 @@ Projet réalisé dans le cadre de la formation CFC informaticien (module PRO DB 
 1. Cloner le dépôt :
 
    ```bash
-   git clone <url-du-depot>
+   git clone https://github.com/rinit44/braintraining_forstudents.git
    cd braintraining_forstudents
    ```
 
