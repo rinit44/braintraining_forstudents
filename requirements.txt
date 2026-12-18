@@ -1,0 +1,2 @@
+bcrypt==5.1.0
+mysql-connector-python==26.7.0
