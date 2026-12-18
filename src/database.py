@@ -50,15 +50,22 @@ def transaction(dictionary=False):
         connection.close()
 
 
-def insert_result(username, exercise_code, duration_s, nb_trials, nb_ok):
+def insert_result(username, exercise_code, duration_s, nb_trials, nb_ok, date_hour=None):
     with transaction() as cursor:
         user_id = get_or_create_user(cursor, username)
         exercise_id = get_exercise_id(cursor, exercise_code)
-        cursor.execute(
-            "INSERT INTO results (duration, nb_trials, nb_ok, user_id, exercise_id) "
-            "VALUES (%s, %s, %s, %s, %s)",
-            (duration_s, nb_trials, nb_ok, user_id, exercise_id),
-        )
+        if date_hour is not None:
+            cursor.execute(
+                "INSERT INTO results (date_hour, duration, nb_trials, nb_ok, user_id, exercise_id) "
+                "VALUES (%s, %s, %s, %s, %s, %s)",
+                (date_hour, duration_s, nb_trials, nb_ok, user_id, exercise_id),
+            )
+        else:
+            cursor.execute(
+                "INSERT INTO results (duration, nb_trials, nb_ok, user_id, exercise_id) "
+                "VALUES (%s, %s, %s, %s, %s)",
+                (duration_s, nb_trials, nb_ok, user_id, exercise_id),
+            )
 
 
 def delete_result(result_id):
@@ -136,13 +143,6 @@ def get_totals(username=None, exercise_code=None, date_start=None, date_end=None
     with transaction(dictionary=True) as cursor:
         cursor.execute(query, params)
         return cursor.fetchone()
-
-
-def get_usernames():
-    """Return the list of all usernames (for the filter)."""
-    with transaction() as cursor:
-        cursor.execute("SELECT username FROM users ORDER BY username")
-        return [row[0] for row in cursor.fetchall()]
 
 
 def get_exercise_codes():

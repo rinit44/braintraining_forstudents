@@ -36,6 +36,7 @@ combo_exercise = None
 entry_new_dur = None
 entry_new_ok = None
 entry_new_trials = None
+entry_new_date = None
 
 #pagination
 PAGE_SIZE = 20
@@ -57,6 +58,27 @@ def _parse_date_input(date_str):
     raise ValueError(f"Format de date invalide : '{date_str}' (utilisez AAAA-MM-JJ ou JJ.MM.AAAA)")
 
 
+def _parse_datetime_input(date_str):
+    date_str = date_str.strip()
+    if not date_str:
+        return None
+    for fmt in (
+        "%Y-%m-%d %H:%M:%S",
+        "%d.%m.%Y %H:%M:%S",
+        "%d/%m/%Y %H:%M:%S",
+        "%Y-%m-%d %H:%M",
+        "%d.%m.%Y %H:%M",
+        "%Y-%m-%d",
+        "%d.%m.%Y",
+        "%d/%m/%Y",
+    ):
+        try:
+            return datetime.datetime.strptime(date_str, fmt).strftime("%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            continue
+    raise ValueError(f"Format de date invalide : '{date_str}' (ex: 18.12.2026 ou 2026-12-18 14:30)")
+
+
 def _parse_duration_to_seconds(duration_str):
     """Convert 'm:ss' or integer seconds string to total seconds."""
     if ":" in duration_str:
@@ -76,8 +98,8 @@ def _validate_result_fields(duration_str, nb_ok_str, nb_trials_str):
 
     if duration_s < 0:
         raise ValueError("La durée doit être supérieure ou égale à 0.")
-    if nb_trials <= 0:
-        raise ValueError("Le nombre d'essais (nb Total) doit être supérieur à 0.")
+    if nb_trials < 0:
+        raise ValueError("Le nombre d'essais (nb Total) doit être supérieur ou égal à 0.")
     if nb_ok < 0 or nb_ok > nb_trials:
         raise ValueError("nb OK doit être compris entre 0 et nb Total.")
 
@@ -272,10 +294,11 @@ def save_new_result():
         return
 
     try:
+        date_hour = _parse_datetime_input(entry_new_date.get())
         duration_s, nb_ok, nb_trials = _validate_result_fields(
             entry_new_dur.get(), entry_new_ok.get(), entry_new_trials.get()
         )
-        database.insert_result(pseudo, exercise_code, duration_s, nb_trials, nb_ok)
+        database.insert_result(pseudo, exercise_code, duration_s, nb_trials, nb_ok, date_hour=date_hour)
         create_win.destroy()
         load_results()
         messagebox.showinfo("Créé", "Le résultat a bien été ajouté.", parent=window_results)
@@ -284,7 +307,7 @@ def save_new_result():
 
 
 def open_create_window():
-    global create_win, entry_new_pseudo, combo_exercise, entry_new_dur, entry_new_ok, entry_new_trials
+    global create_win, entry_new_pseudo, combo_exercise, entry_new_dur, entry_new_ok, entry_new_trials, entry_new_date
 
     if not session.is_teacher():
         messagebox.showerror("Accès refusé", "Seuls les professeurs peuvent créer des résultats.", parent=window_results)
@@ -292,7 +315,7 @@ def open_create_window():
 
     create_win = tk.Toplevel(window_results)
     create_win.title("Créer un résultat")
-    create_win.geometry("360x300")
+    create_win.geometry("380x340")
     create_win.configure(bg="#8bc9c2")
     create_win.grab_set()
 
@@ -327,7 +350,12 @@ def open_create_window():
     entry_new_trials = tk.Entry(create_win)
     entry_new_trials.grid(row=5, column=1, padx=10, pady=6)
 
-    tk.Button(create_win, text="Créer", command=save_new_result).grid(row=6, column=0, columnspan=2, pady=15)
+    tk.Label(create_win, text="Date :", bg="#8bc9c2").grid(row=6, column=0, sticky="e", padx=10, pady=6)
+    entry_new_date = tk.Entry(create_win)
+    entry_new_date.insert(0, datetime.datetime.now().strftime("%d.%m.%Y %H:%M:%S"))
+    entry_new_date.grid(row=6, column=1, padx=10, pady=6)
+
+    tk.Button(create_win, text="Créer", command=save_new_result).grid(row=7, column=0, columnspan=2, pady=15)
 
 # ------------------------------- main window -------------------------------
 def open_results_window(parent):

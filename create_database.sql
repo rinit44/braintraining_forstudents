@@ -65,4 +65,5 @@ CREATE TABLE results (
 INSERT INTO exercises (code, name) VALUES
     ('GEO01',  'Exercice de géométrie'),
     ('INFO02', 'Conversion d''unités'),
+    ('INFO03', 'Conversions de bases'),
     ('INFO05', 'La couleur perdue');

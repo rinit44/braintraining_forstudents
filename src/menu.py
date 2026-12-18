@@ -109,7 +109,7 @@ btn_user.grid(row=1 + 2*len(a_exercise)//3, column=2)
 btn_user.bind("<Button-1>", display_user_table)
 
 btn_logout = tk.Button(window, text="Déconnexion", font=("Arial", 15), command=logout)
-btn_logout.grid(row=2 + 2*len(a_exercise)//3, column=0)
+btn_logout.grid(row=2 + 2*len(a_exercise)//3, column=2)
 
 btn_finish = tk.Button(window, text="Quitter", font=("Arial", 15), command=window.destroy)
 btn_finish.grid(row=2+ 2*len(a_exercise)//3 , column=1,)
