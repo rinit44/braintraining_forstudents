@@ -8,6 +8,7 @@ from math import pow
 import time
 import database
 import datetime
+import session
 from tkinter.messagebox import *
 
 #important data (to save)
@@ -49,8 +50,8 @@ def next(event):
 def save_game(event):
     global nbtrials, nbsuccess, start_date, entry_pseudo
 
-    # 1. Vérification du pseudo
-    student_pseudo = entry_pseudo.get().strip()
+    # 1. Vérification du pseudo (automatique depuis la session)
+    student_pseudo = session.get_username() or entry_pseudo.get().strip()
     if not student_pseudo:
         showwarning("Pseudo manquant", "Veuillez entrer un pseudo avant d'enregistrer.")
         return
@@ -127,10 +128,14 @@ def open_window_info_02(window):
 
     tk.Label(window_info02, text='Pseudo:', font=("Arial", 15)).grid(row=1, column=0, padx=5, pady=5)
     entry_pseudo = tk.Entry(window_info02, font=("Arial", 15))
+    if session.get_username():
+        entry_pseudo.insert(0, session.get_username())
+        entry_pseudo.configure(state="readonly")
     # entry_pseudo.pack(ipadx=2, ipady=10, padx=5,pady=5)
     entry_pseudo.grid(row=1, column=1)
 
-    lbl_result = tk.Label(window_info02, text=f"{pseudo}  Essais réussis : 0/0", font=("Arial", 15))
+    active_pseudo = session.get_username() or pseudo
+    lbl_result = tk.Label(window_info02, text=f"{active_pseudo}  Essais réussis : 0/0", font=("Arial", 15))
     lbl_result.grid( row=1, column=2,columnspan=3, ipady=5, padx=20,pady=20)
 
     label_n1 = tk.Label(window_info02, text="n1:",font=("Arial", 15))

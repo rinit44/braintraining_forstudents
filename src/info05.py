@@ -11,6 +11,7 @@ from math import sqrt
 import time
 import database
 import datetime
+import session
 from tkinter.messagebox import *
 
 # Main window
@@ -145,7 +146,8 @@ def test(event):
     else:
         window_info05.configure(bg="red")
         window_info05.update()
-    lbl_result.configure(text=f"{pseudo} Essais réussis : {nbsuccess} / {nbtrials}")
+    active_pseudo = session.get_username() or pseudo
+    lbl_result.configure(text=f"{active_pseudo} Essais réussis : {nbsuccess} / {nbtrials}")
 
 
 # change the value of r in rgb_response
@@ -193,8 +195,8 @@ def sl_v(event):
 def save_game(event):
     global nbtrials, nbsuccess, start_date, entry_pseudo
 
-    # 1. Vérification du pseudo
-    student_pseudo = entry_pseudo.get().strip()
+    # 1. Vérification du pseudo (automatique depuis la session)
+    student_pseudo = session.get_username() or entry_pseudo.get().strip()
     if not student_pseudo:
         showwarning("Pseudo manquant", "Veuillez entrer un pseudo avant d'enregistrer.")
         return
@@ -253,6 +255,9 @@ def open_window_info_05(window):
 
     tk.Label(window_info05, text='Pseudo:', font=("Arial", 15)).grid(row=1, column=0, padx=5, pady=5, sticky='E')
     entry_pseudo = tk.Entry(window_info05, font=("Arial", 15))
+    if session.get_username():
+        entry_pseudo.insert(0, session.get_username())
+        entry_pseudo.configure(state="readonly")
     entry_pseudo.grid(row=1, column=1,sticky='W')
 
     lbl_result = tk.Label(window_info05, text=f"Essais réussis : 0/0", font=("Arial", 15))

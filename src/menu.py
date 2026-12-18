@@ -12,6 +12,8 @@ import info03
 import info05
 import resultats
 import users_screen
+import auth
+import session
 
 # exercises array
 a_exercise=["geo01", "info02", "info03", "info05"]
@@ -33,7 +35,32 @@ def display_result(event):
 
 #call display_user_table
 def display_user_table(event):
-    users_screen.open_window_user(window)
+    if session.is_teacher():
+        users_screen.open_window_user(window)
+
+
+def close_child_windows():
+    # fermer toutes les fenêtres ouvertes avant la déconnexion
+    for child in list(window.winfo_children()):
+        if isinstance(child, tk.Toplevel):
+            child.destroy()
+
+
+def on_login_success():
+    role_label = "Prof" if session.is_teacher() else "Élève"
+    lbl_session.configure(text=f"Connecté : {session.get_username()} ({role_label})")
+    if session.is_teacher():
+        btn_user.grid(row=1 + 2*len(a_exercise)//3, column=2)
+    else:
+        btn_user.grid_remove()
+    window.deiconify()
+
+
+def logout(event=None):
+    close_child_windows()
+    session.clear_user()
+    window.withdraw()
+    auth.open_login_window(window, on_success=on_login_success, on_cancel=window.destroy)
 
 # Main window
 window = tk.Tk()
@@ -49,6 +76,9 @@ window.grid_columnconfigure((0,1,2), minsize=300, weight=1)
 # Title création
 lbl_title = tk.Label(window, text="TRAINING MENU", font=("Arial", 15))
 lbl_title.grid(row=0, column=1,ipady=5, padx=40,pady=40)
+
+lbl_session = tk.Label(window, text="", font=("Arial", 12, "bold"), bg=hex_color)
+lbl_session.grid(row=0, column=2, padx=20, pady=20, sticky="ne")
 
 # labels creation and positioning
 for ex in range(len(a_exercise)):
@@ -78,9 +108,15 @@ btn_user = tk.Button(window, text="gestion des élèves", font=("Arial", 15))
 btn_user.grid(row=1 + 2*len(a_exercise)//3, column=2)
 btn_user.bind("<Button-1>", display_user_table)
 
-btn_finish = tk.Button(window, text="Quitter", font=("Arial", 15))
+btn_logout = tk.Button(window, text="Déconnexion", font=("Arial", 15), command=logout)
+btn_logout.grid(row=2 + 2*len(a_exercise)//3, column=0)
+
+btn_finish = tk.Button(window, text="Quitter", font=("Arial", 15), command=window.destroy)
 btn_finish.grid(row=2+ 2*len(a_exercise)//3 , column=1,)
-btn_finish.bind("<Button-1>", quit)
+
+# Start with login screen before showing menu
+window.withdraw()
+auth.open_login_window(window, on_success=on_login_success, on_cancel=window.destroy)
 
 # main loop
 window.mainloop()

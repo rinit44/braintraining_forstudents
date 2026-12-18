@@ -9,6 +9,7 @@ from math import sqrt
 import time
 import database
 import datetime
+import session
 
 
 # Main window
@@ -50,7 +51,8 @@ def canvas_click(event):
     else:
         window_geo01.configure(bg="green")
         nbsuccess += 1
-    lbl_result.configure(text=f"{pseudo} Essais réussis : {nbsuccess} / {nbtrials}")
+    active_pseudo = session.get_username() or pseudo
+    lbl_result.configure(text=f"{active_pseudo} Essais réussis : {nbsuccess} / {nbtrials}")
     window_geo01.update()
     time.sleep(1) # delai 1s
     next_point(event=None)
@@ -91,8 +93,8 @@ def next_point(event):
 def save_game(event):
     global nbtrials, nbsuccess, start_date, entry_pseudo
 
-    # 1. Vérification du pseudo
-    student_pseudo = entry_pseudo.get().strip()
+    # 1. Vérification du pseudo (automatique depuis la session)
+    student_pseudo = session.get_username() or entry_pseudo.get().strip()
     if not student_pseudo:
         messagebox.showwarning("Pseudo manquant", "Veuillez entrer un pseudo avant d'enregistrer.")
         return
@@ -153,6 +155,9 @@ def open_window_geo_01(window):
 
     tk.Label(window_geo01, text='Pseudo:', font=("Arial", 15)).grid(row=1, column=0, padx=5, pady=5)
     entry_pseudo = tk.Entry(window_geo01, font=("Arial", 15))
+    if session.get_username():
+        entry_pseudo.insert(0, session.get_username())
+        entry_pseudo.configure(state="readonly")
     entry_pseudo.grid(row=1, column=1)
 
     lbl_result = tk.Label(window_geo01, text=f"Essais réussis : 0/0", font=("Arial", 15))

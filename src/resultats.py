@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import datetime
 import database
+import session
 
 # ------------------------------- global variables -------------------------------
 # main results window
@@ -92,11 +93,19 @@ def load_results():
     try:
         date_start = _parse_date_input(entry_date_start.get())
         date_end = _parse_date_input(entry_date_end.get())
+        if session.is_teacher():
+            username_filter = entry_pseudo.get().strip() or None
+            exact_username = False
+        else:
+            username_filter = session.get_username()
+            exact_username = True
+
         filters = {
-            "username": entry_pseudo.get().strip() or None,
+            "username": username_filter,
             "exercise_code": entry_exercise.get().strip() or None,
             "date_start": date_start,
             "date_end": date_end,
+            "exact_username": exact_username,
         }
         # totals (COUNT/SUM) computed by SQL on all filtered results
         totals = database.get_totals(**filters)
@@ -157,7 +166,8 @@ def next_page():
 
 
 def reset_filters():
-    entry_pseudo.delete(0, tk.END)
+    if session.is_teacher():
+        entry_pseudo.delete(0, tk.END)
     entry_exercise.delete(0, tk.END)
     entry_date_start.delete(0, tk.END)
     entry_date_end.delete(0, tk.END)
@@ -176,6 +186,9 @@ def get_selected_item():
 
 
 def delete_selected_result():
+    if not session.is_teacher():
+        messagebox.showerror("Accès refusé", "Seuls les professeurs peuvent supprimer des résultats.", parent=window_results)
+        return
     result_id, values = get_selected_item()
     if result_id is None:
         return
@@ -212,6 +225,10 @@ def save_changes():
 
 def open_edit_window():
     global edit_win, edit_result_id, entry_dur, entry_ok, entry_trials
+
+    if not session.is_teacher():
+        messagebox.showerror("Accès refusé", "Seuls les professeurs peuvent modifier des résultats.", parent=window_results)
+        return
 
     result_id, values = get_selected_item()
     if result_id is None:
@@ -269,6 +286,10 @@ def save_new_result():
 def open_create_window():
     global create_win, entry_new_pseudo, combo_exercise, entry_new_dur, entry_new_ok, entry_new_trials
 
+    if not session.is_teacher():
+        messagebox.showerror("Accès refusé", "Seuls les professeurs peuvent créer des résultats.", parent=window_results)
+        return
+
     create_win = tk.Toplevel(window_results)
     create_win.title("Créer un résultat")
     create_win.geometry("360x300")
@@ -310,9 +331,11 @@ def open_create_window():
 
 # ------------------------------- main window -------------------------------
 def open_results_window(parent):
-    global window_results, results_table
+    global window_results, results_table, current_page
     global entry_pseudo, entry_exercise, entry_date_start, entry_date_end
     global label_nbl_value, label_time_value, label_ok_value, label_trials_value, label_rate_value, label_page
+
+    current_page = 0
 
     window_results = tk.Toplevel(parent)
     window_results.title("Résultats")
@@ -351,6 +374,9 @@ def open_results_window(parent):
     # ------------------------------- filter entries -------------------------------
     tk.Label(frame_filters, text="Pseudo :").pack(side="left", padx=20)
     entry_pseudo = tk.Entry(frame_filters)
+    if not session.is_teacher() and session.get_username():
+        entry_pseudo.insert(0, session.get_username())
+        entry_pseudo.configure(state="readonly")
     entry_pseudo.pack(side="left", padx=10)
 
     tk.Label(frame_filters, text="Exercice :").pack(side="left", padx=20)
@@ -411,14 +437,15 @@ def open_results_window(parent):
     btn_reset = tk.Button(frame_btn, text="Réinitialiser", command=reset_filters)
     btn_reset.pack(side="left", padx=10)
 
-    btn_create = tk.Button(frame_btn, text="Créer", command=open_create_window, bg="#4CAF50", fg="white")
-    btn_create.pack(side="right", padx=10)
+    if session.is_teacher():
+        btn_create = tk.Button(frame_btn, text="Créer", command=open_create_window, bg="#4CAF50", fg="white")
+        btn_create.pack(side="right", padx=10)
 
-    btn_edit = tk.Button(frame_btn, text="Modifier", command=open_edit_window, bg="#2196F3", fg="white")
-    btn_edit.pack(side="right", padx=10)
+        btn_edit = tk.Button(frame_btn, text="Modifier", command=open_edit_window, bg="#2196F3", fg="white")
+        btn_edit.pack(side="right", padx=10)
 
-    btn_delete = tk.Button(frame_btn, text="Supprimer", command=delete_selected_result, bg="#f44336", fg="white")
-    btn_delete.pack(side="right", padx=10)
+        btn_delete = tk.Button(frame_btn, text="Supprimer", command=delete_selected_result, bg="#f44336", fg="white")
+        btn_delete.pack(side="right", padx=10)
 
     btn_previous = tk.Button(frame_pagination, text="Précédent", command=previous_page)
     btn_previous.pack(side="left", padx=10)

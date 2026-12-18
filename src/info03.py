@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import messagebox
 
 import database
+import session
 
 exercise = "INFO03"
 FORMATS = ["DEC", "BIN", "HEX", "BCD"]
@@ -70,7 +71,7 @@ def test(event):
 
 
 def save_game(event):
-    pseudo = entry_pseudo.get().strip()
+    pseudo = session.get_username() or entry_pseudo.get().strip()
     if not pseudo:
         messagebox.showwarning("Pseudo manquant", "Veuillez entrer un pseudo.", parent=window_info03)
         return
@@ -111,6 +112,9 @@ def open_window_info_03(window):
 
     tk.Label(window_info03, text="Pseudo :", font=("Arial", 15)).grid(row=1, column=0, sticky="e", padx=5)
     entry_pseudo = tk.Entry(window_info03, font=("Arial", 15))
+    if session.get_username():
+        entry_pseudo.insert(0, session.get_username())
+        entry_pseudo.configure(state="readonly")
     entry_pseudo.grid(row=1, column=1)
     lbl_result = tk.Label(window_info03, text="Essais réussis : 0 / 0", font=("Arial", 15))
     lbl_result.grid(row=1, column=2, padx=20)

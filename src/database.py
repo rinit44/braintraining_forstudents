@@ -76,7 +76,7 @@ def update_result(result_id, duration_s, nb_trials, nb_ok):
         )
 
 
-def build_filters(username=None, exercise_code=None, date_start=None, date_end=None):
+def build_filters(username=None, exercise_code=None, date_start=None, date_end=None, exact_username=False):
     """Return the FROM/JOIN/WHERE part of the results query and its params."""
     query = (
         " FROM results r "
@@ -86,8 +86,12 @@ def build_filters(username=None, exercise_code=None, date_start=None, date_end=N
     )
     params = []
     if username:
-        query += " AND u.username LIKE %s"
-        params.append(f"%{username}%")
+        if exact_username:
+            query += " AND u.username = %s"
+            params.append(username)
+        else:
+            query += " AND u.username LIKE %s"
+            params.append(f"%{username}%")
     if exercise_code:
         query += " AND e.code LIKE %s"
         params.append(f"%{exercise_code}%")
@@ -100,9 +104,9 @@ def build_filters(username=None, exercise_code=None, date_start=None, date_end=N
     return query, params
 
 
-def get_results(username=None, exercise_code=None, date_start=None, date_end=None, limit=None, offset=0):
+def get_results(username=None, exercise_code=None, date_start=None, date_end=None, limit=None, offset=0, exact_username=False):
     """Return the filtered results. With limit, return only one page (LIMIT/OFFSET)."""
-    filters, params = build_filters(username, exercise_code, date_start, date_end)
+    filters, params = build_filters(username, exercise_code, date_start, date_end, exact_username=exact_username)
     query = (
         "SELECT r.id, u.username, e.code AS exercise, r.date_hour, r.duration, r.nb_trials, r.nb_ok"
         + filters
@@ -117,10 +121,10 @@ def get_results(username=None, exercise_code=None, date_start=None, date_end=Non
         return cursor.fetchall()
 
 
-def get_totals(username=None, exercise_code=None, date_start=None, date_end=None):
+def get_totals(username=None, exercise_code=None, date_start=None, date_end=None, exact_username=False):
     """Return totals of the filtered results: nb_lines, duration, nb_trials, nb_ok.
     nb_lines is also used to compute the number of pages."""
-    filters, params = build_filters(username, exercise_code, date_start, date_end)
+    filters, params = build_filters(username, exercise_code, date_start, date_end, exact_username=exact_username)
     query = (
         "SELECT COUNT(*) AS nb_lines, "
         "CAST(COALESCE(SUM(r.duration), 0) AS UNSIGNED) AS duration, "
