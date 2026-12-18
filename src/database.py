@@ -3,6 +3,7 @@ database.py - All interactions with the Braintraining database
 Author: Rinit
 """
 
+import bcrypt
 import mysql.connector
 from contextlib import contextmanager
 
@@ -150,3 +151,89 @@ def get_exercise_codes():
 def format_duration(duration_s):
     """Convert seconds to 'm:ss' for display (ex: 127 -> '2:07')."""
     return f"{duration_s // 60}:{duration_s % 60:02d}"
+
+
+# -----------------------------------------------------
+# Users: password hashing, authentication and CRUD
+# level: 1 = student, 2 = teacher
+# -----------------------------------------------------
+
+LEVEL_STUDENT = 1
+LEVEL_TEACHER = 2
+
+
+def hash_password(password):
+    """Return the bcrypt hash of the password (str, stored in users.password_hash).
+    No salt of our own: bcrypt puts its salt inside the hash, so no extra column is needed."""
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+
+def check_password(password, password_hash):
+    """Return True if the password matches the bcrypt hash."""
+    if not password_hash:
+        return False
+    return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8"))
+
+
+def authenticate(username, password):
+    """Return the user {id, username, level} if username/password are correct, else None.
+    A user without password (created by an exercise before login existed) cannot log in."""
+    with transaction(dictionary=True) as cursor:
+        cursor.execute(
+            "SELECT id, username, password_hash, level FROM users WHERE username = %s",
+            (username,),
+        )
+        user = cursor.fetchone()
+    if user is None or not check_password(password, user["password_hash"]):
+        return None
+    del user["password_hash"]
+    return user
+
+
+def create_user(username, password, level=LEVEL_STUDENT):
+    """Create a user with a hashed password and return its id.
+    Raise mysql.connector.IntegrityError if the username already exists."""
+    with transaction() as cursor:
+        cursor.execute(
+            "INSERT INTO users (username, password_hash, level) VALUES (%s, %s, %s)",
+            (username, hash_password(password), level),
+        )
+        return cursor.lastrowid
+
+
+def get_user(user_id):
+    """Return the user {id, username, level} or None (never the hash)."""
+    with transaction(dictionary=True) as cursor:
+        cursor.execute("SELECT id, username, level FROM users WHERE id = %s", (user_id,))
+        return cursor.fetchone()
+
+
+def get_users():
+    """Return all users {id, username, level} ordered by username (never the hash)."""
+    with transaction(dictionary=True) as cursor:
+        cursor.execute("SELECT id, username, level FROM users ORDER BY username")
+        return cursor.fetchall()
+
+
+def update_user(user_id, username, level):
+    """Update the username and level of a user."""
+    with transaction() as cursor:
+        cursor.execute(
+            "UPDATE users SET username = %s, level = %s WHERE id = %s",
+            (username, level, user_id),
+        )
+
+
+def update_password(user_id, new_password):
+    """Replace the password of a user (stored hashed)."""
+    with transaction() as cursor:
+        cursor.execute(
+            "UPDATE users SET password_hash = %s WHERE id = %s",
+            (hash_password(new_password), user_id),
+        )
+
+
+def delete_user(user_id):
+    """Delete a user. Their results are deleted too (ON DELETE CASCADE)."""
+    with transaction() as cursor:
+        cursor.execute("DELETE FROM users WHERE id = %s", (user_id,))

@@ -11,7 +11,8 @@ Version : \
 ### Comment configurer ma machine pour que le programme fonctionne? ###
 
 Il s'agit d'une application en python réalisée avec tkinter pour la partie graphique. Aucune configuration spécifique n'est requise.\
-Il conviendra cependant d'installer le package mysql-connector-python pour l'interaction avec la BD.
+Il conviendra cependant d'installer les packages mysql-connector-python (interaction avec la BD) et bcrypt (hash des mots de passe) :\
+`pip install mysql-connector-python bcrypt`
 
 ### A qui puis-je m'adresser? ###
 
