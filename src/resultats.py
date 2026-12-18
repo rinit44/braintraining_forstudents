@@ -308,7 +308,6 @@ def open_create_window():
 
     tk.Button(create_win, text="Créer", command=save_new_result).grid(row=6, column=0, columnspan=2, pady=15)
 
-
 # ------------------------------- main window -------------------------------
 def open_results_window(parent):
     global window_results, results_table

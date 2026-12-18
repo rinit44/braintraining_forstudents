@@ -8,16 +8,18 @@ import tkinter as tk
 import os
 import geo01
 import info02
+import info03
 import info05
 import resultats
+import users_screen
 
 # exercises array
-a_exercise=["geo01", "info02", "info05"]
-albl_image=[None, None, None] # label (with images) array
-a_image=[None, None, None] # images array
-a_title=[None, None, None] # array of title (ex: GEO01)
+a_exercise=["geo01", "info02", "info03", "info05"]
+albl_image=[None, None, None, None] # label (with images) array
+a_image=[None, None, None, None] # images array
+a_title=[None, None, None, None] # array of title (ex: GEO01)
 
-dict_games = {"geo01": geo01.open_window_geo_01, "info02": info02.open_window_info_02, "info05": info05.open_window_info_05}
+dict_games = {"geo01": geo01.open_window_geo_01, "info02": info02.open_window_info_02,"info03": info03.open_window_info_03 ,"info05": info05.open_window_info_05}
 
 # call other windows (exercices)
 def exercise(event,exer):
@@ -29,7 +31,9 @@ def display_result(event):
     resultats.open_results_window(window)
     print("display_result")
 
-
+#call display_user_table
+def display_user_table(event):
+    users_screen.open_window_user(window)
 
 # Main window
 window = tk.Tk()
@@ -70,8 +74,12 @@ btn_display = tk.Button(window, text="Display results", font=("Arial", 15))
 btn_display.grid(row=1+ 2*len(a_exercise)//3 , column=1)
 btn_display.bind("<Button-1>",lambda e: display_result(e))
 
+btn_user = tk.Button(window, text="gestion des élèves", font=("Arial", 15))
+btn_user.grid(row=1 + 2*len(a_exercise)//3, column=2)
+btn_user.bind("<Button-1>", display_user_table)
+
 btn_finish = tk.Button(window, text="Quitter", font=("Arial", 15))
-btn_finish.grid(row=2+ 2*len(a_exercise)//3 , column=1)
+btn_finish.grid(row=2+ 2*len(a_exercise)//3 , column=1,)
 btn_finish.bind("<Button-1>", quit)
 
 # main loop
